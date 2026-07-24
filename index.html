@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>📊 业绩追踪看板</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E📊%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E📊%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22%E4%B8%9A%E7%BB%A9%E8%BF%BD%E8%B8%AA%E7%9C%8B%E6%9D%BF%22%2C%22short_name%22%3A%22%E7%9C%8B%E6%9D%BF%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230d1b2a%22%2C%22theme_color%22%3A%22%230d1b2a%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data:image/svg+xml,%253Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%253E%253Ctext y='.9em' font-size='85'%253E📊%253C/text%253E%253C/svg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image/svg+xml%22%7D%5D%7D">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+  background:#f0f2f5;color:#1a1a2e;padding:16px 12px 80px;
+  -webkit-font-smoothing:antialiased;
+}
+body.locked{
+  position:fixed;width:100%;overflow:hidden;
+  /* top set dynamically by JS */
+}
+.hidden{display:none!important;}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.header h1{font-size:22px;font-weight:700;color:#0d1b2a;display:flex;align-items:center;gap:6px;}
+.header-right{display:flex;gap:8px;}
+.btn-icon{
+  width:36px;height:36px;border-radius:10px;border:none;background:white;
+  font-size:18px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  display:flex;align-items:center;justify-content:center;
+}
+.btn-icon:active{transform:scale(0.92);}
+.date-badge{
+  display:inline-block;background:#e8edf5;padding:3px 12px;border-radius:12px;
+  font-size:12px;color:#2c6fac;margin-bottom:14px;
+}
+
+/* Stats row */
+.stats-row{display:flex;gap:8px;margin-bottom:14px;}
+.stat-card{
+  flex:1;background:white;border-radius:12px;padding:12px 8px;text-align:center;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06);
+}
+.stat-card .num{font-size:20px;font-weight:700;color:#0d1b2a;}
+.stat-card .label{font-size:11px;color:#6c757d;margin-top:2px;}
+.stat-card.primary{
+  background:linear-gradient(135deg,#1b3a5c,#2c6fac);
+}
+.stat-card.primary .num,.stat-card.primary .label{color:white;}
+
+/* Section title */
+.section-title{
+  font-size:15px;font-weight:600;color:#0d1b2a;
+  margin:18px 0 8px;padding-left:4px;
+  display:flex;align-items:center;gap:6px;
+}
+.section-title .count{font-size:11px;color:#6c757d;font-weight:400;margin-left:auto;}
+
+/* Card */
+.card{
+  background:white;border-radius:12px;padding:14px 16px;margin-bottom:8px;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:opacity .2s;
+}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.card-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;}
+.card-title .tag{
+  font-size:10px;background:#e8edf5;color:#2c6fac;
+  padding:1px 8px;border-radius:8px;font-weight:400;
+}
+.card-value{text-align:right;display:flex;align-items:baseline;gap:4px;}
+.card-value .current{
+  font-size:17px;font-weight:700;color:#2c6fac;
+  border-bottom:2px dashed #2c6fac;cursor:pointer;padding:0 4px;line-height:1.2;
+}
+.card-value .current:active{background:#e8edf5;border-radius:4px;}
+.card-value .sep{font-size:14px;color:#6c757d;}
+.card-value .target{font-size:14px;color:#6c757d;}
+.card-value .target-val{cursor:pointer;border-bottom:1px dashed #adb5bd;padding:0 2px;}
+
+/* Progress */
+.progress-wrap{display:flex;align-items:center;gap:10px;}
+.progress-bar{flex:1;height:8px;background:#e8edf5;border-radius:4px;overflow:hidden;}
+.progress-bar .fill{height:100%;border-radius:4px;transition:width .3s;}
+.fill.green{background:linear-gradient(90deg,#2ecc71,#27ae60);}
+.fill.blue{background:linear-gradient(90deg,#6ba3d6,#2c6fac);}
+.fill.orange{background:linear-gradient(90deg,#f39c12,#e67e22);}
+.fill.red{background:linear-gradient(90deg,#e74c3c,#c0392b);}
+.progress-pct{font-size:13px;font-weight:600;min-width:42px;text-align:right;}
+
+/* List card */
+.list-card{
+  background:white;border-radius:12px;padding:14px 16px;margin-bottom:8px;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.list-card .left{display:flex;align-items:center;gap:10px;flex:1;min-width:0;}
+.list-card .icon-w{
+  width:36px;height:36px;border-radius:10px;background:#e8edf5;
+  display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
+}
+.list-card .info h4{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.list-card .info p{font-size:12px;color:#6c757d;margin-top:2px;}
+.list-card .status-badge{
+  font-size:11px;padding:4px 10px;border-radius:12px;white-space:nowrap;flex-shrink:0;
+  cursor:pointer;border:none;font-weight:500;
+}
+.status-badge.pending{background:#fff3cd;color:#9c6500;}
+.status-badge.done{background:#d4edda;color:#155724;}
+.status-badge.doing{background:#cce5ff;color:#004085;}
+
+/* Edit input overlay */
+.overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.4);z-index:400;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:40px 20px;overflow:hidden;
+}
+.overlay .spacer{height:10px;flex-shrink:0;}
+.overlay-inner{
+  background:white;border-radius:16px;padding:24px 20px 20px;
+  width:100%;max-width:320px;box-shadow:0 8px 30px rgba(0,0,0,0.15);
+}
+.overlay-inner h3{font-size:16px;margin-bottom:4px;}
+.overlay-inner .sub{font-size:12px;color:#6c757d;margin-bottom:14px;}
+.overlay-inner input{
+  width:100%;padding:12px 14px;border:2px solid #e0e0e0;
+  border-radius:10px;font-size:18px;text-align:center;
+  outline:none;transition:border .2s;
+  -moz-appearance:textfield;
+}
+.overlay-inner input::-webkit-outer-spin-button,
+.overlay-inner input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.overlay-inner input:focus{border-color:#2c6fac;}
+.overlay-actions{display:flex;gap:10px;margin-top:14px;}
+.overlay-actions button{
+  flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer;
+}
+.overlay-actions .btn-cancel{background:#f0f2f5;color:#6c757d;}
+.overlay-actions .btn-confirm{background:#2c6fac;color:white;}
+
+/* Management panel */
+.mgmt-panel{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:200;
+  background:white;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.mgmt-header{
+  position:sticky;top:0;background:white;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px;border-bottom:1px solid #eee;
+}
+.mgmt-header h2{font-size:18px;font-weight:700;}
+.mgmt-header .close-btn{
+  width:36px;height:36px;border-radius:10px;border:none;
+  background:#f0f2f5;font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.mgmt-section{margin:12px 16px;}
+.mgmt-section-title{
+  font-size:14px;font-weight:600;color:#0d1b2a;margin:16px 0 8px;
+  display:flex;align-items:center;gap:6px;
+}
+.mgmt-item{
+  display:flex;align-items:center;gap:10px;
+  background:#f8f9fa;border-radius:10px;padding:10px 12px;margin-bottom:6px;
+}
+.mgmt-item .mgmt-name{flex:1;font-size:13px;font-weight:500;}
+.mgmt-item .mgmt-target{font-size:12px;color:#6c757d;}
+.mgmt-item .mgmt-actions{display:flex;gap:4px;}
+.mgmt-item .mgmt-btn{
+  width:30px;height:30px;border-radius:8px;border:none;
+  cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;
+  background:white;box-shadow:0 1px 2px rgba(0,0,0,0.06);
+}
+.mgmt-item .mgmt-btn:active{transform:scale(0.9);}
+.mgmt-item .mgmt-btn.del{color:#e74c3c;}
+.mgmt-item .mgmt-btn.edit{color:#2c6fac;}
+.mgmt-item .mgmt-btn.move{color:#6c757d;}
+
+/* Add form */
+.add-form{background:#f8f9fa;border-radius:12px;padding:14px;margin:8px 16px;}
+.add-form input,.add-form select{
+  width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;
+  font-size:13px;margin-bottom:8px;outline:none;
+}
+.add-form input:focus,.add-form select:focus{border-color:#2c6fac;}
+.add-form .form-row{display:flex;gap:8px;}
+.add-form .form-row input,.add-form .form-row select{flex:1;}
+.add-form .add-btn{
+  width:100%;padding:10px;border:none;border-radius:8px;
+  background:#2c6fac;color:white;font-size:14px;font-weight:600;cursor:pointer;
+}
+.add-form .add-btn:active{opacity:0.8;}
+
+/* Empty state */
+.empty-state{text-align:center;padding:30px 20px;color:#adb5bd;font-size:14px;}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  background:#0d1b2a;color:white;padding:10px 20px;border-radius:10px;
+  font-size:13px;z-index:300;opacity:0;transition:opacity .3s;
+  white-space:nowrap;
+}
+.toast.show{opacity:1;}
+
+/* Edit name/target inline overlay */
+.edit-form-overlay .overlay-inner{max-width:340px;}
+.edit-form-overlay .form-group{margin-bottom:10px;}
+.edit-form-overlay .form-group label{font-size:12px;color:#6c757d;display:block;margin-bottom:4px;}
+.edit-form-overlay .form-group input{text-align:left;}
+.edit-form-overlay .form-row{display:flex;gap:8px;}
+.edit-form-overlay .form-row .form-group{flex:1;}
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<!-- Edit overlay -->
+<div id="editOverlay" class="overlay hidden" onclick="closeOverlay(event)">
+  <div class="overlay-inner" onclick="event.stopPropagation()">
+    <h3 id="editTitle">修改完成量</h3>
+    <div class="sub" id="editSub">请输入当前已完成数量</div>
+    <input type="number" id="editInput" inputmode="decimal" autofocus>
+    <div class="overlay-actions">
+      <button class="btn-cancel" onclick="closeOverlay()">取消</button>
+      <button class="btn-confirm" id="editConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Target edit overlay -->
+<div id="targetOverlay" class="overlay hidden" onclick="closeOverlay(event)">
+  <div class="overlay-inner" onclick="event.stopPropagation()">
+    <h3 id="targetTitle">修改目标值</h3>
+    <div class="sub" id="targetSub">请输入新的目标数量</div>
+    <input type="number" id="targetInput" inputmode="decimal" autofocus>
+    <div class="overlay-actions">
+      <button class="btn-cancel" onclick="closeOverlay()">取消</button>
+      <button class="btn-confirm" id="targetConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inline edit overlay (mgmt) -->
+<div id="inlineEditOverlay" class="overlay edit-form-overlay hidden" onclick="closeOverlay(event)">
+  <div class="overlay-inner" onclick="event.stopPropagation()">
+    <h3 id="inlineTitle">编辑指标</h3>
+    <div class="sub">修改指标名称或目标值</div>
+    <div class="form-group">
+      <label>指标名称</label>
+      <input type="text" id="inlineName" placeholder="如：📞 电话拨打">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>目标值</label>
+        <input type="number" id="inlineTarget" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label>单位</label>
+        <input type="text" id="inlineUnit" placeholder="通/条/万/人">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>频率标签</label>
+        <input type="text" id="inlineFreq" placeholder="月/季度/周②④">
+      </div>
+      <div class="form-group">
+        <label>类别</label>
+        <select id="inlineCategory">
+          <option value="daily">月度日常</option>
+          <option value="quarterly">季度业务</option>
+        </select>
+      </div>
+    </div>
+    <div class="overlay-actions">
+      <button class="btn-cancel" onclick="closeOverlay()">取消</button>
+      <button class="btn-confirm" id="inlineConfirm">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
+const STORAGE_KEY = 'dashboard_data_v1';
+const Q_FIELDS = { q: '季度', label: '季度' };
+
+const DEFAULT_METRICS = [
+  // ── 月度日常 ──
+  { id:'call',     category:'daily',    name:'📞 电话拨打',          target:80,   completed:0, unit:'通', freq:'月' },
+  { id:'sms',      category:'daily',    name:'💬 短信发送',          target:500,  completed:0, unit:'条', freq:'月' },
+  { id:'cloud',    category:'daily',    name:'📤 云工作室转发',      target:60,   completed:0, unit:'次', freq:'月' },
+  { id:'social',   category:'daily',    name:'📱 朋友圈+群发',      target:8,    completed:0, unit:'次', freq:'周②④' },
+
+  // ── 季度业务 ──
+  { id:'pension',       category:'quarterly', name:'👤 个人养老金开户',    target:20,   completed:0, unit:'户', freq:'季度' },
+  { id:'bindcard',      category:'quarterly', name:'💳 一键绑卡',          target:20,   completed:0, unit:'张', freq:'季度' },
+  { id:'socialcard',    category:'quarterly', name:'🆔 社保卡办理',        target:17,   completed:0, unit:'张', freq:'季度' },
+  { id:'fund',          category:'quarterly', name:'📈 基金销售',          target:1245, completed:0, unit:'万', freq:'季度' },
+  { id:'licai',         category:'quarterly', name:'💰 理财销售',          target:1400, completed:0, unit:'万', freq:'季度' },
+  { id:'insurance',     category:'quarterly', name:'🛡️ 保险规模',         target:300,  completed:0, unit:'万', freq:'季度' },
+  { id:'ax',            category:'quarterly', name:'🎯 安盛重点保险',      target:5,    completed:0, unit:'万', freq:'季度' },
+  { id:'gold_acct',     category:'quarterly', name:'🏅 贵金属开户',        target:25,   completed:0, unit:'个', freq:'季度' },
+  { id:'gold_levy',     category:'quarterly', name:'📊 贵金属征收',        target:2.5,  completed:0, unit:'万', freq:'季度' },
+  { id:'levy_total',    category:'quarterly', name:'📋 征收总任务',        target:50,   completed:0, unit:'万', freq:'季度' },
+  { id:'core_client',   category:'quarterly', name:'🤝 渗透核心客户',      target:30,   completed:0, unit:'人', freq:'季度' },
+  { id:'info_auth',     category:'quarterly', name:'🔑 信息授权',          target:32,   completed:0, unit:'个', freq:'季度' },
+  { id:'key_product',   category:'quarterly', name:'⭐ 重点产品渗透',      target:30,   completed:0, unit:'人', freq:'季度' },
+];
+
+const DEFAULT_LISTS = [
+  { id:'target_people',  icon:'🎯', name:'目标人群清单',        desc:'各指标对应的潜在客户名单',      status:'pending' },
+  { id:'auto_call',      icon:'📞', name:'自动接听电话清单',    desc:'打不通但算通数的电话',          status:'pending' },
+  { id:'familiar',       icon:'🤝', name:'熟悉客户清单',        desc:'需每月定期联系的老客户',        status:'pending' },
+  { id:'pool_adjust',    icon:'📂', name:'包内客户增减清单',    desc:'需剔除或新增的客户',            status:'pending' },
+  { id:'licai_people',   icon:'💼', name:'可买理财客户清单',    desc:'潜在理财购买人群',              status:'pending' },
+  { id:'fund_people',    icon:'📊', name:'可买基金客户清单',    desc:'潜在基金购买人群',              status:'pending' },
+];
+
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let state = {
+  metrics: [],
+  lists: [],
+  editingId: null,      // for completed edit
+  targetEditId: null,   // for target edit
+  inlineEditId: null,   // for mgmt inline edit
+};
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const d = JSON.parse(raw);
+      if(d.metrics && d.metrics.length) return d;
+    }
+  }catch(e){}
+  return { metrics:JSON.parse(JSON.stringify(DEFAULT_METRICS)), lists:JSON.parse(JSON.stringify(DEFAULT_LISTS)) };
+}
+
+function saveData(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ metrics:state.metrics, lists:state.lists }));
+  }catch(e){}
+}
+
+function genId(){ return 'm'+Date.now()+'_'+Math.random().toString(36).slice(2,6); }
+
+function getCategoryName(cat){
+  return cat==='daily'?'月度日常':'季度业务';
+}
+
+// ═══════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════
+function render(){
+  const data = loadData();
+  state.metrics = data.metrics;
+  state.lists = data.lists;
+  renderAll();
+}
+
+function renderAll(){
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="header">
+      <h1>📊 业绩追踪看板</h1>
+      <div class="header-right">
+        <button class="btn-icon" onclick="showManagement()" title="管理指标">⚙️</button>
+        <button class="btn-icon" onclick="resetData()" title="重置数据">🔄</button>
+      </div>
+    </div>
+    <div class="date-badge">📅 ${getDateStr()}</div>
+    ${renderStats()}
+    ${renderSection('daily', '📋 月度日常任务')}
+    ${renderSection('quarterly', '📈 季度业务指标')}
+    ${renderLists()}
+    <div style="text-align:center;font-size:11px;color:#adb5bd;margin-top:20px;padding:10px;">
+      👆 点数字改完成量 · ⚙️ 管理可增删指标 · 数据存本地
+    </div>
+  `;
+}
+
+function getDateStr(){
+  const d = new Date();
+  const weekdays = ['日','一','二','三','四','五','六'];
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 周${weekdays[d.getDay()]}`;
+}
+
+function renderStats(){
+  const daily = state.metrics.filter(m=>m.category==='daily');
+  const quarterly = state.metrics.filter(m=>m.category==='quarterly');
+  const all = [...daily, ...quarterly];
+  const total = all.length;
+  const done = all.filter(m=>m.completed>=m.target).length;
+  const overallPct = total>0 ? Math.round(all.reduce((s,m)=>s+(m.target>0?Math.min(m.completed/m.target,1):0),0)/total*100) : 0;
+  const pendingLists = state.lists.filter(l=>l.status!=='done').length;
+
+  return `
+    <div class="stats-row">
+      <div class="stat-card primary">
+        <div class="num">${overallPct}%</div>
+        <div class="label">整体进度</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">${done}/${total}</div>
+        <div class="label">指标已达标</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">${pendingLists}</div>
+        <div class="label">待办清单</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSection(category, title){
+  const items = state.metrics.filter(m=>m.category===category);
+  if(!items.length) return `
+    <div class="section-title">${title} <span class="count">0项</span></div>
+    <div class="empty-state">暂无指标，点 ⚙️ 添加</div>
+  `;
+
+  let html = `<div class="section-title">${title} <span class="count">${items.length}项</span></div>`;
+  items.forEach(m => {
+    const pct = m.target>0 ? Math.min(m.completed/m.target*100,100) : 0;
+    const colorClass = pct>=75?'green':pct>=50?'blue':pct>=25?'orange':'red';
+    const displayTarget = Number.isInteger(m.target)?m.target:m.target.toFixed(1);
+    const displayCompleted = Number.isInteger(m.completed)?m.completed:m.completed.toFixed(1);
+    html += `
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">${m.name} <span class="tag">${m.freq||getCategoryName(category)}</span></div>
+          <div class="card-value">
+            <span class="current" onclick="editCompleted('${m.id}')">${displayCompleted}</span>
+            <span class="sep">/</span>
+            <span class="target">
+              <span class="target-val" onclick="editTarget('${m.id}')">${displayTarget}</span>
+              ${m.unit}
+            </span>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="fill ${colorClass}" style="width:${pct}%"></div></div>
+          <span class="progress-pct">${pct.toFixed(1)}%</span>
+        </div>
+      </div>
+    `;
+  });
+  return html;
+}
+
+function renderLists(){
+  const items = state.lists;
+  if(!items.length) return `
+    <div class="section-title">📋 客户工作清单 <span class="count">0项</span></div>
+    <div class="empty-state">暂无清单</div>
+  `;
+
+  let html = `<div class="section-title">📋 客户工作清单 <span class="count">${items.length}项</span></div>`;
+  items.forEach(l => {
+    const statusMap = { pending:'待整理', doing:'整理中', done:'已完成' };
+    const cls = l.status==='done'?'done':l.status==='doing'?'doing':'pending';
+    html += `
+      <div class="list-card">
+        <div class="left">
+          <div class="icon-w">${l.icon||'📋'}</div>
+          <div class="info">
+            <h4>${l.name}</h4>
+            <p>${l.desc||''}</p>
+          </div>
+        </div>
+        <button class="status-badge ${cls}" onclick="toggleListStatus('${l.id}')">${statusMap[l.status]||'待整理'}</button>
+      </div>
+    `;
+  });
+  return html;
+}
+
+// ═══════════════════════════════════════════
+//  COMPLETED EDIT
+// ═══════════════════════════════════════════
+function editCompleted(id){
+  const m = state.metrics.find(x=>x.id===id);
+  if(!m) return;
+  state.editingId = id;
+  document.getElementById('editTitle').textContent = m.name;
+  document.getElementById('editSub').textContent = `当前: ${m.completed} / ${m.target} ${m.unit}`;
+  document.getElementById('editInput').value = m.completed;
+  document.getElementById('editConfirm').onclick = saveCompleted;
+  document.getElementById('editOverlay').classList.remove('hidden');
+  lockBody();
+  setTimeout(()=>document.getElementById('editInput').focus(), 300);
+}
+
+function saveCompleted(){
+  const val = parseFloat(document.getElementById('editInput').value);
+  if(isNaN(val)||val<0){ showToast('请输入有效数字'); return; }
+  const m = state.metrics.find(x=>x.id===state.editingId);
+  if(m){ m.completed = val; saveData(); renderAll(); }
+  closeOverlay();
+  unlockBody();
+  showToast('✅ 已更新');
+}
+
+// ═══════════════════════════════════════════
+//  TARGET EDIT
+// ═══════════════════════════════════════════
+function editTarget(id){
+  const m = state.metrics.find(x=>x.id===id);
+  if(!m) return;
+  state.targetEditId = id;
+  document.getElementById('targetTitle').textContent = '修改目标值';
+  document.getElementById('targetSub').textContent = `${m.name} · 当前目标: ${m.target} ${m.unit}`;
+  document.getElementById('targetInput').value = m.target;
+  document.getElementById('targetConfirm').onclick = saveTarget;
+  document.getElementById('targetOverlay').classList.remove('hidden');
+  lockBody();
+  setTimeout(()=>document.getElementById('targetInput').focus(), 300);
+}
+
+function saveTarget(){
+  const val = parseFloat(document.getElementById('targetInput').value);
+  if(isNaN(val)||val<=0){ showToast('请输入有效目标值'); return; }
+  const m = state.metrics.find(x=>x.id===state.targetEditId);
+  if(m){ m.target = val; saveData(); renderAll(); }
+  closeOverlay();
+  unlockBody();
+  showToast('✅ 目标已更新');
+}
+
+// ═══════════════════════════════════════════
+//  LIST STATUS TOGGLE
+// ═══════════════════════════════════════════
+function toggleListStatus(id){
+  const l = state.lists.find(x=>x.id===id);
+  if(!l) return;
+  if(l.status==='pending') l.status='doing';
+  else if(l.status==='doing') l.status='done';
+  else l.status='pending';
+  saveData(); renderAll();
+}
+
+// ═══════════════════════════════════════════
+//  MANAGEMENT PANEL
+// ═══════════════════════════════════════════
+function showManagement(){
+  const data = loadData();
+  state.metrics = data.metrics;
+  state.lists = data.lists;
+
+  let html = `
+  <div class="mgmt-panel" id="mgmtPanel">
+    <div class="mgmt-header">
+      <h2>⚙️ 管理指标</h2>
+      <button class="close-btn" onclick="closeMgmt()">✕</button>
+    </div>
+    <div class="mgmt-section">
+      <div class="mgmt-section-title">📋 月度日常</div>
+      ${renderMgmtItems(state.metrics.filter(m=>m.category==='daily'),'daily')}
+    </div>
+    <div class="mgmt-section">
+      <div class="mgmt-section-title">📈 季度业务</div>
+      ${renderMgmtItems(state.metrics.filter(m=>m.category==='quarterly'),'quarterly')}
+    </div>
+    <div class="mgmt-section">
+      <div class="mgmt-section-title">📋 客户工作清单</div>
+      ${renderMgmtLists()}
+    </div>
+
+    <!-- Add new metric form -->
+    <div class="add-form">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px;">➕ 添加新指标</div>
+      <input type="text" id="newName" placeholder="指标名称（如：📞 电话拨打）">
+      <div class="form-row">
+        <input type="number" id="newTarget" placeholder="目标值">
+        <input type="text" id="newUnit" placeholder="单位（通/万/人）" style="flex:0.6">
+      </div>
+      <div class="form-row">
+        <select id="newCategory">
+          <option value="daily">月度日常</option>
+          <option value="quarterly">季度业务</option>
+        </select>
+        <input type="text" id="newFreq" placeholder="频率（月/季度）" style="flex:0.8">
+      </div>
+      <button class="add-btn" onclick="addMetric()">➕ 添加</button>
+    </div>
+
+    <div style="text-align:center;padding:20px;font-size:12px;color:#adb5bd;">
+      长按拖动可排序 · 数据自动保存到本地
+    </div>
+  </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', html);
+  // Push history state so Android back button can close panel
+  history.pushState({mgmt:true}, '');
+}
+
+// Listen for popstate (Android back button) to close mgmt panel
+window.addEventListener('popstate', function(e){
+  const panel = document.getElementById('mgmtPanel');
+  if(panel){ closeMgmt(); e.preventDefault(); }
+});
+
+function renderMgmtItems(items, category){
+  if(!items.length) return '<div style="font-size:12px;color:#adb5bd;padding:8px;">暂无指标</div>';
+  return items.map((m,i)=>{
+    const targetStr = Number.isInteger(m.target)?m.target:m.target.toFixed(1);
+    return `
+      <div class="mgmt-item" data-id="${m.id}" data-cat="${category}">
+        <div class="mgmt-name">${m.name}</div>
+        <div class="mgmt-target">${targetStr} ${m.unit} · ${m.freq||'—'}</div>
+        <div class="mgmt-actions">
+          <button class="mgmt-btn move" onclick="moveMetric('${m.id}',-1)" title="上移">↑</button>
+          <button class="mgmt-btn move" onclick="moveMetric('${m.id}',1)" title="下移">↓</button>
+          <button class="mgmt-btn edit" onclick="inlineEditMetric('${m.id}')" title="编辑">✎</button>
+          <button class="mgmt-btn del" onclick="deleteMetric('${m.id}')" title="删除">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMgmtLists(){
+  const items = state.lists;
+  if(!items.length) return '<div style="font-size:12px;color:#adb5bd;padding:8px;">暂无清单</div>';
+  return items.map(l=>`
+    <div class="mgmt-item">
+      <div class="mgmt-name">${l.icon||'📋'} ${l.name}</div>
+      <div class="mgmt-target" style="font-size:11px;">${l.desc||''}</div>
+      <div class="mgmt-actions">
+        <button class="mgmt-btn edit" onclick="inlineEditList('${l.id}')" title="编辑">✎</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════
+//  MGMT ACTIONS
+// ═══════════════════════════════════════════
+function closeMgmt(){
+  const el = document.getElementById('mgmtPanel');
+  if(el) el.remove();
+  renderAll();
+}
+
+// Also allow closing any overlay by tapping outside
+// (closeOverlay already handles this with event propagation)
+
+function addMetric(){
+  const name = document.getElementById('newName').value.trim();
+  const target = parseFloat(document.getElementById('newTarget').value);
+  const unit = document.getElementById('newUnit').value.trim()||'—';
+  const category = document.getElementById('newCategory').value;
+  const freq = document.getElementById('newFreq').value.trim()||getCategoryName(category);
+  if(!name||isNaN(target)||target<=0){ showToast('请填写名称和目标值'); return; }
+  state.metrics.push({ id:genId(), category, name, target, completed:0, unit, freq });
+  saveData();
+  showToast('✅ 已添加');
+  closeMgmt();
+  showManagement();
+}
+
+function deleteMetric(id){
+  if(!confirm('确定删除这个指标吗？')) return;
+  state.metrics = state.metrics.filter(m=>m.id!==id);
+  saveData();
+  showToast('已删除');
+  renderMgmtRefresh();
+}
+
+function moveMetric(id, dir){
+  const idx = state.metrics.findIndex(m=>m.id===id);
+  if(idx<0) return;
+  const newIdx = idx+dir;
+  if(newIdx<0||newIdx>=state.metrics.length) return;
+  // Preserve category ordering: swap within same category
+  const cat = state.metrics[idx].category;
+  const sameCat = state.metrics.filter(m=>m.category===cat);
+  const localIdx = sameCat.findIndex(m=>m.id===id);
+  if(localIdx+dir<0||localIdx+dir>=sameCat.length) return;
+
+  // Swap positions in the full array within same category neighbors
+  const targetItem = state.metrics[newIdx];
+  if(targetItem.category!==cat){ showToast('只能在同一分类内排序'); return; }
+  [state.metrics[idx], state.metrics[newIdx]] = [state.metrics[newIdx], state.metrics[idx]];
+  saveData();
+  renderMgmtRefresh();
+}
+
+function renderMgmtRefresh(){
+  const el = document.getElementById('mgmtPanel');
+  if(el) el.remove();
+  showManagement();
+}
+
+function inlineEditMetric(id){
+  const m = state.metrics.find(x=>x.id===id);
+  if(!m) return;
+  state.inlineEditId = id;
+  document.getElementById('inlineTitle').textContent = `编辑: ${m.name}`;
+  document.getElementById('inlineName').value = m.name;
+  document.getElementById('inlineTarget').value = m.target;
+  document.getElementById('inlineUnit').value = m.unit;
+  document.getElementById('inlineFreq').value = m.freq||'';
+  document.getElementById('inlineCategory').value = m.category;
+  document.getElementById('inlineConfirm').onclick = saveInlineEdit;
+  document.getElementById('inlineEditOverlay').classList.remove('hidden');
+  lockBody();
+}
+
+function saveInlineEdit(){
+  const id = state.inlineEditId;
+  const m = state.metrics.find(x=>x.id===id);
+  if(!m) return;
+  const name = document.getElementById('inlineName').value.trim();
+  const target = parseFloat(document.getElementById('inlineTarget').value);
+  const unit = document.getElementById('inlineUnit').value.trim();
+  const freq = document.getElementById('inlineFreq').value.trim();
+  const category = document.getElementById('inlineCategory').value;
+  if(!name||isNaN(target)||target<=0){ showToast('请填写完整信息'); return; }
+  m.name = name;
+  m.target = target;
+  m.unit = unit||'—';
+  m.freq = freq||getCategoryName(category);
+  m.category = category;
+  saveData();
+  closeOverlay();
+  unlockBody();
+  showToast('✅ 已更新');
+  renderMgmtRefresh();
+}
+
+function inlineEditList(id){
+  const l = state.lists.find(x=>x.id===id);
+  if(!l) return;
+  const newName = prompt('修改清单名称:', l.name);
+  if(newName&&newName.trim()){ l.name = newName.trim(); saveData(); showToast('✅ 已更新'); renderMgmtRefresh(); }
+}
+
+// ═══════════════════════════════════════════
+//  RESET
+// ═══════════════════════════════════════════
+function resetData(){
+  if(!confirm('重置所有数据为初始状态？已完成数和清单状态会被清空。')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  renderAll();
+  showToast('✅ 已重置');
+}
+
+// ═══════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════
+function closeOverlay(e){
+  if(e&&e.target!==e.currentTarget) return;
+  document.querySelectorAll('.overlay').forEach(o=>o.classList.add('hidden'));
+  document.getElementById('editInput').blur();
+  document.getElementById('targetInput').blur();
+  unlockBody();
+}
+
+// ── Body scroll lock ──
+function lockBody(){
+  const scrollY = window.scrollY;
+  document.body.classList.add('locked');
+  document.body.style.top = `-${scrollY}px`;
+  document.body.dataset.lockScroll = scrollY;
+}
+function unlockBody(){
+  if(!document.body.classList.contains('locked')) return;
+  const scrollY = parseInt(document.body.dataset.lockScroll||'0');
+  document.body.classList.remove('locked');
+  document.body.style.top = '';
+  delete document.body.dataset.lockScroll;
+  window.scrollTo(0, scrollY);
+}
+
+let toastTimer;
+
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2000);
+}
+
+// Handle keyboard enter
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){
+    if(!document.getElementById('editOverlay').classList.contains('hidden')) saveCompleted();
+    else if(!document.getElementById('targetOverlay').classList.contains('hidden')) saveTarget();
+    else if(!document.getElementById('inlineEditOverlay').classList.contains('hidden')) saveInlineEdit();
+  }
+  if(e.key==='Escape') closeOverlay();
+});
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
